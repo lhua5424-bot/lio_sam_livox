@@ -1,0 +1,29 @@
+<launch>
+    <arg name="project" default="lio_sam"/>
+
+    <env name="ROSCONSOLE_CONFIG_FILE" value="$(find lio_sam)/launch/include/rosconsole/rosconsole_error.conf"/>
+    
+    <!-- EKF GPS -->
+    <node pkg="robot_localization" type="ekf_localization_node" name="ekf_gps">
+        <!-- 加载ekf_gps组参数 -->
+        <rosparam command="load" file="$(find lio_sam)/config/params.yaml" ns="ekf_gps"/>
+        <!-- ekf输出给lio‑sam使用 odometry/gpsz -->
+        <remap from="odometry/filtered" to="odometry/gpsz" />
+    </node>
+
+    <!-- Navsat transform：GPS WGS84转UTM笛卡尔里程 -->
+    <node pkg="robot_localization" type="navsat_transform_node" name="navsat">
+        <!-- 加载navsat组参数 -->
+        <rosparam command="load" file="$(find lio_sam)/config/params.yaml" ns="navsat"/>
+        <!-- 原配置没有把 EKF 输出连回 navsat_transform；Navsat 无法得到定位/航向参考。 -->
+        <remap from="odometry/filtered" to="/odometry/gpsz" />
+        <!-- ✅ bag中GPS话题 /rtk/navsatfix -->
+        <remap from="gps/fix" to="/rtk/navsatfix" />
+        <!-- ✅ bag原始IMU /livox/imu，不再用不存在的imu_correct -->
+        <remap from="imu/data" to="/livox/imu" />
+        <!-- navsat_transform 默认输出 odometry/gps，EKF 在 params.yaml 中订阅该话题。 -->
+        <!-- 原配置错误地重复 remap 同一输入：<remap from="odometry/filtered" to="odometry/gps" /> -->
+    </node>
+
+</launch>
+

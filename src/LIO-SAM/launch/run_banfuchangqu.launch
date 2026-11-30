@@ -1,0 +1,40 @@
+<launch>
+    <arg name="use_gps" default="false" />
+    <!-- 原 run.launch 直接加载参数并启动 LOAM、TF、Navsat、RViz；这里保留原流程并增加 Livox 消息转换。 -->
+    <param name="/use_sim_time" value="true" />
+    <rosparam file="$(find lio_sam)/config/params.yaml" command="load" />
+    <!-- 本 bag 退出时自动保存到 config/params.yaml 的绝对路径 output/。 -->
+    <param name="/lio_sam/savePCD" value="true" />
+    <!-- 只用原始 RTK 经纬度寻找回访关键帧；ICP 验证后才加入回环约束。 -->
+    <param name="/lio_sam/rtkLoopClosureEnableFlag" value="true" />
+
+    <group if="$(arg use_gps)">
+        <param name="/lio_sam/useImuHeadingInitialization" value="true" />
+    </group>
+    <group unless="$(arg use_gps)">
+        <param name="/lio_sam/useImuHeadingInitialization" value="false" />
+    </group>
+
+    <!-- Livox 原始四元数为零；先估计相对姿态，再由适配节点统一换算单位和坐标。 -->
+    <node pkg="imu_filter_madgwick" type="imu_filter_node" name="imu_filter" output="screen">
+        <param name="use_mag" value="false" />
+        <param name="publish_tf" value="false" />
+        <remap from="imu/data_raw" to="/livox/imu" />
+        <remap from="imu/data" to="/livox/imu_attitude_raw" />
+    </node>
+    <node pkg="lio_sam" type="livox_imu_to_lio.py" name="livox_imu_to_lio" output="screen" />
+
+    <!-- 与 IMU 使用相同的 R_y(+90 deg)，让点云和 IMU 都落在 Z 轴朝上的 base_link。 -->
+    <node pkg="lio_sam" type="livox_custom_to_pointcloud2.py"
+          name="livox_custom_to_pointcloud2" output="screen">
+        <param name="level_frame" value="true" />
+        <param name="output_frame" value="base_link" />
+    </node>
+    <!-- 无磁力计时 yaw 会漂移，不把它用于绝对航向初始化；GPS 默认关闭。 -->
+    <include file="$(find lio_sam)/launch/include/module_loam.launch" />
+    <include file="$(find lio_sam)/launch/include/module_robot_state_publisher.launch" />
+    <group if="$(arg use_gps)">
+        <include file="$(find lio_sam)/launch/include/module_navsat.launch" />
+    </group>
+    <include file="$(find lio_sam)/launch/include/module_rviz.launch" />
+</launch>
