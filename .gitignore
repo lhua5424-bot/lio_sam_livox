@@ -1,0 +1,12 @@
+build/
+devel/
+log/
+*.bag
+*.pcd
+*.ply
+*.pyc
+.vscode/
+.idea/
+*~
+*.swp
+CMakeLists.txt.user

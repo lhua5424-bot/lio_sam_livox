@@ -1,0 +1,62 @@
+diff --git a/src/grid_map_pcl/config/parameters.yaml b/src/grid_map_pcl/config/parameters.yaml
+--- a/src/grid_map_pcl/config/parameters.yaml
++++ b/src/grid_map_pcl/config/parameters.yaml
+@@ -13,6 +13,8 @@ pcl_grid_map_extraction:
+   #点云聚类分析，在每个grid cell里，把“属于同一物理表面”的点找出来，用它们来算高程。
+   cluster_extraction:
+-    cluster_tolerance: 0.1    #（1）两点之间小于这个距离 ，认为同一簇
++    # 修订：0.1m小于当前0.3m体素边长，会产生大量孤立点簇。
++    cluster_tolerance: 0.25
++    # cluster_tolerance: 0.1    #（1）两点之间小于这个距离 ，认为同一簇
+     min_num_points: 1           #（2）聚类里最少点数，少于这个点数 → 丢弃（认为是噪声）以前是10
+     max_num_points: 1000000
+     use_max_height_as_cell_elevation: false     #flase表示使用均值，应用于地形建模（地面）；true用最大值，应用于障碍器地图（最高点）
+@@ -30,3 +32,7 @@ pcl_grid_map_extraction:
+-      x: 0.3
+-      y: 0.3
+-      z: 0.3
++      # 修订：0.5m栅格采用0.2m体素，保留更多地面采样点。
++      x: 0.2
++      y: 0.2
++      z: 0.2
++      # x: 0.3
++      # y: 0.3
++      # z: 0.3
+diff --git a/src/grid_map_demos/config/filters_demo_filter_chain_gai.yaml b/src/grid_map_demos/config/filters_demo_filter_chain_gai.yaml
+--- a/src/grid_map_demos/config/filters_demo_filter_chain_gai.yaml
++++ b/src/grid_map_demos/config/filters_demo_filter_chain_gai.yaml
+@@ -132,5 +132,7 @@ grid_map_filters:
+     params:
+       condition_layer: slope
+       output_layer: slope      
+-      lower_threshold: 0.08    
++      # 修订：减弱平地小高差造成的坡度代价。
++      lower_threshold: 0.12
++      # lower_threshold: 0.08    
+       set_to: 0.0
+@@ -151,5 +153,7 @@ grid_map_filters:
+     params:
+       condition_layer: roughness
+       output_layer: roughness  # 原地修改，不再创建新图层
+-      lower_threshold: 0.05
++      # 修订：8cm以内的原始高程与平滑高程之差视作噪声。
++      lower_threshold: 0.08
++      # lower_threshold: 0.05
+       set_to: 0.0
+@@ -173,5 +177,7 @@ grid_map_filters:
+     params:
+       condition_layer: edges
+       output_layer: edges      # 原地修改 edges 层
+-      lower_threshold: 0.08    # <--- 如果边缘突变强度低于 0.08，说明只是个小坎，直接归零
++      # 修订：保留1.5m/3格边缘窗口，仅忽略弱边缘响应。
++      lower_threshold: 0.12
++      # lower_threshold: 0.08    # <--- 如果边缘突变强度低于 0.08，说明只是个小坎，直接归零
+       set_to: 0.0
+@@ -193,4 +199,6 @@ grid_map_filters:
+       # - 后半部分：边缘惩罚项（占30%权重，edges越大，惩罚越重）
+       # - clamp(..., 0, 1)：强制结果在0~1区间，避免负数/超界  0.5，0.2，0.3转换为0.4，0.1，0.5先不加这个边缘层 + 0.3*(1.0-(edges/0.4))
+-      expression: 0.5*(1.0-(slope/0.52)) + 0.2*(1.0-(roughness/0.2))+ 0.3*(1.0-(edges/0.4))
++      # 修订：边缘贡献从30%降到10%，减少小高差的波纹代价；坡度和粗糙度仍参与判定。
++      expression: 0.6*(1.0-(slope/0.52)) + 0.3*(1.0-(roughness/0.2)) + 0.1*(1.0-(edges/0.4))
++      # expression: 0.5*(1.0-(slope/0.52)) + 0.2*(1.0-(roughness/0.2))+ 0.3*(1.0-(edges/0.4))
+       # expression: max(0.0, min(1.0, 0.5*(1.0-(slope/0.52)) + 0.2*(1.0-(roughness/0.1)) + 0.3*(1.0-(edges/0.25))))
